@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nomad AI - Personalized Travel Buddy</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tailwind Config for Custom Colors/Fonts -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Timeline Styles */
+        .timeline-container { position: relative; }
+        .timeline-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 24px;
+            width: 2px;
+            background: #e2e8f0;
+        }
+        @media (min-width: 768px) {
+            .timeline-container::before { left: 50%; transform: translateX(-50%); }
+        }
+
+        /* Smooth fade in */
+        .fade-in { animation: fadeIn 0.5s ease-in forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Loader */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #3b82f6;
+            width: 24px;
+            height: 24px;
+            -webkit-animation: spin 1s linear infinite; /* Safari */
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-2">
+                    <div class="bg-brand-600 p-2 rounded-lg text-white">
+                        <i data-lucide="plane-takeoff"></i>
+                    </div>
+                    <span class="font-bold text-xl tracking-tight text-slate-900">Nomad<span class="text-brand-600">AI</span></span>
+                </div>
+                <div class="hidden sm:flex space-x-4">
+                    <a href="#" class="text-slate-500 hover:text-slate-900 px-3 py-2 text-sm font-medium">Features</a>
+                    <a href="#" class="text-slate-500 hover:text-slate-900 px-3 py-2 text-sm font-medium">Destinations</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
+        
+        <!-- Sidebar Input Form -->
+        <aside class="w-full lg:w-1/3 lg:flex-shrink-0">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sticky top-24">
+                <h2 class="text-2xl font-bold text-slate-900 mb-2">Plan Your Trip</h2>
+                <p class="text-slate-500 text-sm mb-6">Tell us your preferences, and our AI will craft the perfect itinerary.</p>
+                
+                <form id="travelForm" class="space-y-5">
+                    <!-- Destination -->
+                    <div>
+                        <label for="destination" class="block text-sm font-medium text-slate-700 mb-1">Destination</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i data-lucide="map-pin" class="h-5 w-5 text-slate-400"></i>
+                            </div>
+                            <input type="text" id="destination" list="destinations" required placeholder="e.g., Tokyo, Paris, New York" 
+                                class="pl-10 block w-full rounded-xl border-slate-300 shadow-sm focus:ring-brand-500 focus:border-brand-500 sm:text-sm border p-2.5 transition-colors">
+                            <datalist id="destinations">
+                                <option value="Tokyo, Japan">
+                                <option value="Paris, France">
+                                <option value="New York, USA">
+                                <option value="Rome, Italy">
+                            </datalist>
+                        </div>
+                    </div>
+
+                    <!-- Days & Budget Row -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="days" class="block text-sm font-medium text-slate-700 mb-1">Days</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i data-lucide="calendar" class="h-5 w-5 text-slate-400"></i>
+                                </div>
+                                <input type="number" id="days" required min="1" max="14" value="3" 
+                                    class="pl-10 block w-full rounded-xl border-slate-300 shadow-sm focus:ring-brand-500 focus:border-brand-500 sm:text-sm border p-2.5 transition-colors">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="budget" class="block text-sm font-medium text-slate-700 mb-1">Total Budget ($)</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i data-lucide="dollar-sign" class="h-5 w-5 text-slate-400"></i>
+                                </div>
+                                <input type="number" id="budget" required min="100" step="100" value="1500" 
+                                    class="pl-10 block w-full rounded-xl border-slate-300 shadow-sm focus:ring-brand-500 focus:border-brand-500 sm:text-sm border p-2.5 transition-colors">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Travel Style -->
+                    <div>
+                        <label for="style" class="block text-sm font-medium text-slate-700 mb-1">Travel Style</label>
+                        <div class="relative">
+                            <select id="style" class="block w-full rounded-xl border-slate-300 shadow-sm focus:ring-brand-500 focus:border-brand-500 sm:text-sm border p-2.5 bg-white transition-colors appearance-none">
+                                <option value="balanced">Balanced (A bit of everything)</option>
+                                <option value="adventure">Adventure & Outdoors</option>
+                                <option value="foodie">Foodie & Culinary</option>
+                                <option value="history">History & Culture</option>
+                                <option value="relaxation">Relaxation & Leisure</option>
+                            </select>
+                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                <i data-lucide="chevron-down" class="h-5 w-5 text-slate-400"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="generateBtn" class="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 transition-all">
+                        <span id="btnText">Generate Itinerary</span>
+                        <div id="btnLoader" class="loader hidden"></div>
+                        <i data-lucide="sparkles" id="btnIcon" class="h-5 w-5"></i>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Dashboard Area -->
+        <section class="w-full lg:w-2/3 flex flex-col relative">
+            
+            <!-- Empty State -->
+            <div id="emptyState" class="flex-grow flex flex-col items-center justify-center text-center p-8 bg-white rounded-2xl border border-slate-200 border-dashed h-full min-h-[400px]">
+                <div class="bg-brand-50 p-4 rounded-full mb-4">
+                    <i data-lucide="compass" class="h-12 w-12 text-brand-500"></i>
+                </div>
+                <h3 class="text-xl font-semibold text-slate-900 mb-2">Ready to explore?</h3>
+                <p class="text-slate-500 max-w-md">Enter your destination, timeline, and preferences on the left, and we'll generate a personalized, day-by-day itinerary instantly.</p>
+            </div>
+
+            <!-- Results Dashboard (Hidden initially) -->
+            <div id="resultsDashboard" class="hidden space-y-8 fade-in">
+                
+                <!-- Hero Header -->
+                <div class="relative rounded-2xl overflow-hidden shadow-md h-64 sm:h-80">
+                    <img id="destImage" src="" alt="Destination" class="absolute inset-0 w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent"></div>
+                    <div class="absolute bottom-0 left-0 p-6 sm:p-8 w-full">
+                        <div class="flex items-center gap-2 text-brand-100 mb-2">
+                            <i data-lucide="map" class="h-5 w-5"></i>
+                            <span id="destSummary" class="font-medium">3 Days • Balanced</span>
+                        </div>
+                        <h1 id="destTitle" class="text-3xl sm:text-4xl font-bold text-white mb-2 shadow-sm">Your Trip to Tokyo</h1>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <div class="flex border-b border-slate-200 overflow-x-auto no-scrollbar">
+                    <button class="tab-btn active px-4 py-3 text-sm font-medium border-b-2 border-brand-600 text-brand-600 whitespace-nowrap" onclick="switchTab('itinerary')">Itinerary</button>
+                    <button class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 whitespace-nowrap" onclick="switchTab('food')">Local Eats</button>
+                    <button class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 whitespace-nowrap" onclick="switchTab('budget')">Budget Breakdown</button>
+                </div>
+
+                <!-- Tab Content: Itinerary -->
+                <div id="tab-itinerary" class="tab-content block space-y-6">
+                    <div id="timelineContainer" class="timeline-container py-4">
+                        <!-- Timeline items injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Tab Content: Food -->
+                <div id="tab-food" class="tab-content hidden">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6" id="foodContainer">
+                        <!-- Food items injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Tab Content: Budget -->
+                <div id="tab-budget" class="tab-content hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <h3 class="text-lg font-semibold text-slate-900 mb-6">Estimated Cost Breakdown</h3>
+                    <div class="flex flex-col md:flex-row items-center gap-8">
+                        <div class="w-full md:w-1/2 relative">
+                            <canvas id="budgetChart"></canvas>
+                            <!-- Center total text -->
+                            <div class="absolute inset-0 flex items-center justify-center flex-col pointer-events-none pt-4">
+                                <span class="text-sm text-slate-500">Total</span>
+                                <span id="chartTotalLabel" class="text-2xl font-bold text-slate-900"></span>
+                            </div>
+                        </div>
+                        <div class="w-full md:w-1/2" id="budgetLegend">
+                            <!-- Legend injected via JS -->
+                        </div>
+                    </div>
+                    <div class="mt-6 p-4 bg-brand-50 rounded-xl flex items-start gap-3">
+                        <i data-lucide="info" class="h-5 w-5 text-brand-600 mt-0.5"></i>
+                        <p class="text-sm text-brand-800">This is an estimate based on average costs for a <span id="budgetStyleText" class="font-semibold"></span> trip in this location. Actual costs may vary.</p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- Data and Application Logic -->
+    <script>
+        // --- 1. Mock Data Engine ---
+        // Highly realistic pool of activities and food for popular destinations
+        const database = {
+            'tokyo': {
+                image: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&q=80&w=1200',
+                food: [
+                    { name: 'Sukiyabashi Jiro', desc: 'World-renowned, minimalist sushi experience.', type: 'Sushi', price: '$$$$' },
+                    { name: 'Ichiran Ramen', desc: 'Famous tonkotsu ramen served in private flavor-focus booths.', type: 'Ramen', price: '$$' },
+                    { name: 'Tsukiji Outer Market', desc: 'Incredible street food, fresh seafood, and tamagoyaki.', type: 'Street Food', price: '$' },
+                    { name: 'Omoide Yokocho', desc: 'Narrow alleys packed with tiny yakitori stalls.', type: 'Yakitori', price: '$$' }
+                ],
+                activities: {
+                    morning: [
+                        { title: 'Senso-ji Temple', desc: 'Explore Tokyo\'s oldest temple and the Nakamise shopping street in Asakusa.', style: 'history' },
+                        { title: 'Meiji Jingu Shrine', desc: 'A peaceful walk through a dense, serene forest in the heart of the city.', style: 'relaxation' },
+                        { title: 'Tsukiji Outer Market', desc: 'Arrive early for the freshest sushi breakfast and vibrant market energy.', style: 'foodie' },
+                        { title: 'Sumida River Cruise', desc: 'See the city skyline from the water.', style: 'balanced' }
+                    ],
+                    afternoon: [
+                        { title: 'Akihabara Electric Town', desc: 'Dive into anime, manga, retro games, and electronics.', style: 'adventure' },
+                        { title: 'Shibuya Crossing & Harajuku', desc: 'Witness the world\'s busiest pedestrian crossing and explore kawaii culture.', style: 'balanced' },
+                        { title: 'Tokyo National Museum', desc: 'Discover Japan\'s extensive art and antiquities in Ueno Park.', style: 'history' },
+                        { title: 'Shinjuku Gyoen National Garden', desc: 'Relax in one of Tokyo\'s largest and most popular parks.', style: 'relaxation' }
+                    ],
+                    evening: [
+                        { title: 'Shinjuku Golden Gai', desc: 'Bar hopping in atmospheric, post-war era tiny alleys.', style: 'adventure' },
+                        { title: 'Tokyo Skytree', desc: 'Take in panoramic night views of the sprawling metropolis.', style: 'relaxation' },
+                        { title: 'Izakaya in Roppongi', desc: 'Enjoy drinks, grilled skewers, and local nightlife.', style: 'foodie' },
+                        { title: 'Kabukicho Neon Lights', desc: 'Walk through the vibrant and chaotic entertainment district.', style: 'balanced' }
+                    ]
+                }
+            },
+            'paris': {
+                image: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&q=80&w=1200',
+                food: [
+                    { name: 'L\'As du Fallafel', desc: 'Legendary Middle Eastern street food in the Marais.', type: 'Street Food', price: '$' },
+                    { name: 'Le Relais de l\'Entrecôte', desc: 'Famous for serving only one dish: steak frites with a secret sauce.', type: 'French Classic', price: '$$$' },
+                    { name: 'Du Pain et des Idées', desc: 'Incredible traditional bakery, try the escargot chocolat-pistache.', type: 'Bakery', price: '$' },
+                    { name: 'Septime', desc: 'Modern, highly sought-after neo-bistro dining.', type: 'Fine Dining', price: '$$$$' }
+                ],
+                activities: {
+                    morning: [
+                        { title: 'Louvre Museum', desc: 'Beat the crowds to see the Mona Lisa and classical masterpieces.', style: 'history' },
+                        { title: 'Montmartre & Sacré-Cœur', desc: 'Stroll through the historic artists\' district and enjoy city views.', style: 'balanced' },
+                        { title: 'Café on Île Saint-Louis', desc: 'A leisurely morning coffee and croissant by the Seine.', style: 'relaxation' },
+                        { title: 'Marché Bastille', desc: 'Explore one of Paris\'s largest open-air food markets.', style: 'foodie' }
+                    ],
+                    afternoon: [
+                        { title: 'Eiffel Tower Climb', desc: 'Ascend the iconic iron lady for breathtaking views.', style: 'adventure' },
+                        { title: 'Musée d\'Orsay', desc: 'Admire the world\'s largest collection of Impressionist masterpieces.', style: 'history' },
+                        { title: 'Jardin du Luxembourg', desc: 'Relax by the fountains in these beautiful formal gardens.', style: 'relaxation' },
+                        { title: 'Le Marais Shopping', desc: 'Explore trendy boutiques, hidden courtyards, and historic architecture.', style: 'balanced' }
+                    ],
+                    evening: [
+                        { title: 'Seine River Cruise', desc: 'See the monuments illuminated at night from the water.', style: 'relaxation' },
+                        { title: 'Wine Tasting in Latin Quarter', desc: 'Sample regional wines and cheeses in a historic cellar.', style: 'foodie' },
+                        { title: 'Moulin Rouge Cabaret', desc: 'Experience the world-famous, spectacular cabaret show.', style: 'adventure' },
+                        { title: 'Dinner near Notre Dame', desc: 'Enjoy classic French cuisine with views of the cathedral.', style: 'balanced' }
+                    ]
+                }
+            },
+            'new york': {
+                image: 'https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?auto=format&fit=crop&q=80&w=1200',
+                food: [
+                    { name: 'Joe\'s Pizza', desc: 'Classic, quintessential New York slice.', type: 'Pizza', price: '$' },
+                    { name: 'Katz\'s Delicatessen', desc: 'Legendary mile-high pastrami sandwiches.', type: 'Deli', price: '$$' },
+                    { name: 'Le Bernardin', desc: 'World-class, elegant seafood dining.', type: 'Fine Dining', price: '$$$$' },
+                    { name: 'Chelsea Market', desc: 'Food hall featuring diverse local vendors and artisans.', type: 'Food Hall', price: '$$' }
+                ],
+                activities: {
+                    morning: [
+                        { title: 'Central Park Walk', desc: 'Explore the Bethesda Terrace and the Great Lawn.', style: 'relaxation' },
+                        { title: 'Statue of Liberty & Ellis Island', desc: 'Ferry ride to America\'s iconic historic monuments.', style: 'history' },
+                        { title: 'Bagel Tour in Brooklyn', desc: 'Find the absolute best classic NYC bagels.', style: 'foodie' },
+                        { title: 'Top of the Rock', desc: 'Morning views of the Empire State Building and Central Park.', style: 'balanced' }
+                    ],
+                    afternoon: [
+                        { title: 'Metropolitan Museum of Art', desc: 'Lose yourself in over 5,000 years of global art.', style: 'history' },
+                        { title: 'Walk the High Line', desc: 'Stroll the elevated linear park built on a historic freight rail line.', style: 'balanced' },
+                        { title: 'Helicopter Tour', desc: 'A thrilling aerial view of the Manhattan skyline.', style: 'adventure' },
+                        { title: 'West Village Wandering', desc: 'Coffee, boutique shopping, and tree-lined streets.', style: 'relaxation' }
+                    ],
+                    evening: [
+                        { title: 'Broadway Show', desc: 'Catch a world-class theatrical performance in Times Square.', style: 'balanced' },
+                        { title: 'Speakeasy in East Village', desc: 'Hunt for hidden cocktail bars behind unmarked doors.', style: 'adventure' },
+                        { title: 'Dinner in Little Italy', desc: 'Hearty pasta and classic Italian-American atmosphere.', style: 'foodie' },
+                        { title: 'Brooklyn Bridge Walk', desc: 'Walk across the bridge at sunset for incredible skyline views.', style: 'relaxation' }
+                    ]
+                }
+            },
+            // Fallback for any other destination
+            'generic': {
+                image: 'https://images.unsplash.com/photo-1488646953014-85cb84e24328?auto=format&fit=crop&q=80&w=1200',
+                food: [
+                    { name: 'Local Central Market', desc: 'The best place to find fresh, authentic local ingredients.', type: 'Market', price: '$' },
+                    { name: 'Historic Town Center Restaurant', desc: 'Traditional dishes served in a classic setting.', type: 'Local Cuisine', price: '$$' },
+                    { name: 'Riverside/Coastal Cafe', desc: 'Enjoy scenic views with light bites and drinks.', type: 'Cafe', price: '$$' },
+                    { name: 'Top Rated Fine Dining', desc: 'An exquisite culinary experience showcasing the region.', type: 'Fine Dining', price: '$$$$' }
+                ],
+                activities: {
+                    morning: [
+                        { title: 'Historic City Center Walking Tour', desc: 'Discover the main squares, monuments, and local history.', style: 'history' },
+                        { title: 'Local Coffee & Neighborhood Stroll', desc: 'Start the day slow like a local.', style: 'relaxation' },
+                        { title: 'Hike to Scenic Viewpoint', desc: 'Get active early for the best panoramic views.', style: 'adventure' },
+                        { title: 'Visit the Main Museum', desc: 'Explore the premier cultural institution of the city.', style: 'balanced' }
+                    ],
+                    afternoon: [
+                        { title: 'Explore Artisan Districts', desc: 'Shopping for unique local crafts and souvenirs.', style: 'balanced' },
+                        { title: 'Botanical Gardens or Main Park', desc: 'A peaceful afternoon surrounded by nature.', style: 'relaxation' },
+                        { title: 'Outdoor Activity / Water Sports', desc: 'Get your adrenaline pumping with local activities.', style: 'adventure' },
+                        { title: 'Culinary Walking Tour', desc: 'Taste your way through different neighborhoods.', style: 'foodie' }
+                    ],
+                    evening: [
+                        { title: 'Sunset Views & Cocktails', desc: 'Find a rooftop or scenic spot to watch the sun go down.', style: 'relaxation' },
+                        { title: 'Local Night Market or Street Food', desc: 'Dive into the vibrant nighttime food scene.', style: 'foodie' },
+                        { title: 'Cultural Performance or Live Music', desc: 'Experience local arts and entertainment.', style: 'history' },
+                        { title: 'Explore Nightlife Hub', desc: 'Discover the best bars, clubs, or late-night venues.', style: 'adventure' }
+                    ]
+                }
+            }
+        };
+
+        // --- 2. Application Logic ---
+        
+        let budgetChartInstance = null;
+        
+        // Initialize Icons
+        lucide.createIcons();
+
+        document.getElementById('travelForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // UI State: Loading
+            const btn = document.getElementById('generateBtn');
+            const btnText = document.getElementById('btnText');
+            const btnLoader = document.getElementById('btnLoader');
+            const btnIcon = document.getElementById('btnIcon');
+            
+            btnText.textContent = 'Generating...';
+            btnLoader.classList.remove('hidden');
+            btnIcon.classList.add('hidden');
+            btn.disabled = true;
+
+            // Gather inputs
+            const destinationRaw = document.getElementById('destination').value;
+            // Simple normalization for our mock DB (e.g. "Tokyo, Japan" -> "tokyo")
+            const destinationKey = destinationRaw.split(',')[0].trim().toLowerCase(); 
+            const days = parseInt(document.getElementById('days').value);
+            const budget = parseInt(document.getElementById('budget').value);
+            const style = document.getElementById('style').value;
+
+            // Simulate AI Processing time (1.5s)
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            // Generate Content
+            generateItinerary(destinationRaw, destinationKey, days, budget, style);
+
+            // UI State: Reset & Show Dashboard
+            btnText.textContent = 'Regenerate Itinerary';
+            btnLoader.classList.add('hidden');
+            btnIcon.classList.remove('hidden');
+            btn.disabled = false;
+
+            document.getElementById('emptyState').classList.add('hidden');
+            const dashboard = document.getElementById('resultsDashboard');
+            dashboard.classList.remove('hidden');
+            
+            // Re-trigger fade-in animation
+            dashboard.classList.remove('fade-in');
+            void dashboard.offsetWidth; // trigger reflow
+            dashboard.classList.add('fade-in');
+            
+            // Smooth scroll to top of dashboard on mobile
+            if (window.innerWidth < 1024) {
+                dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+
+        function generateItinerary(destName, destKey, numDays, totalBudget, travelStyle) {
+            // Get data or fallback
+            const data = database[destKey] || database['generic'];
+
+            // 1. Update Header
+            document.getElementById('destImage').src = data.image;
+            document.getElementById('destTitle').textContent = `Your Trip to ${destName.split(',')[0]}`;
+            
+            const styleLabel = document.querySelector(`#style option[value="${travelStyle}"]`).textContent.split('(')[0].trim();
+            document.getElementById('destSummary').textContent = `${numDays} Days • ${styleLabel}`;
+
+            // 2. Build Timeline
+            const timelineContainer = document.getElementById('timelineContainer');
+            timelineContainer.innerHTML = ''; // Clear previous
+
+            for (let i = 1; i <= numDays; i++) {
+                // Select activities (try to match style, else random)
+                const morning = selectActivity(data.activities.morning, travelStyle);
+                const afternoon = selectActivity(data.activities.afternoon, travelStyle);
+                const evening = selectActivity(data.activities.evening, travelStyle);
+
+                const dayHTML = `
+                    <div class="mb-10 relative">
+                        <!-- Desktop Day Marker -->
+                        <div class="hidden md:flex absolute left-1/2 transform -translate-x-1/2 -top-2 bg-brand-600 text-white rounded-full h-10 w-10 items-center justify-center font-bold shadow-md z-10 border-4 border-white">
+                            D${i}
+                        </div>
+                        
+                        <!-- Mobile Day Marker -->
+                        <div class="md:hidden flex items-center gap-3 mb-4 sticky top-16 bg-slate-50 py-2 z-10 -ml-2">
+                             <div class="bg-brand-600 text-white rounded-full h-8 w-8 flex items-center justify-center font-bold shadow-sm text-sm">
+                                ${i}
+                            </div>
+                            <h3 class="font-bold text-lg text-slate-800">Day ${i}</h3>
+                        </div>
+
+                        <div class="grid md:grid-cols-2 gap-6 relative">
+                            <!-- Left Side (Morning) -->
+                            <div class="md:text-right md:pr-12 relative pl-10 md:pl-0">
+                                <!-- Mobile timeline dot -->
+                                <div class="md:hidden absolute left-[5px] top-4 w-3 h-3 bg-brand-400 rounded-full border-2 border-white shadow"></div>
+                                
+                                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow relative">
+                                    <div class="flex items-center md:justify-end gap-2 text-brand-600 mb-2">
+                                        <i data-lucide="sun" class="h-4 w-4"></i>
+                                        <span class="text-sm font-semibold uppercase tracking-wider">Morning</span>
+                                    </div>
+                                    <h4 class="text-lg font-bold text-slate-900 mb-1">${morning.title}</h4>
+                                    <p class="text-slate-500 text-sm">${morning.desc}</p>
+                                </div>
+                            </div>
+
+                            <!-- Right Side (Afternoon & Evening) -->
+                            <div class="md:pl-12 space-y-6 relative pl-10 md:pl-0">
+                                
+                                <!-- Afternoon -->
+                                <div class="relative">
+                                    <!-- Mobile timeline dot -->
+                                    <div class="md:hidden absolute left-[5px] -ml-10 top-4 w-3 h-3 bg-brand-400 rounded-full border-2 border-white shadow"></div>
+                                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+                                        <div class="flex items-center gap-2 text-orange-500 mb-2">
+                                            <i data-lucide="sun-dim" class="h-4 w-4"></i>
+                                            <span class="text-sm font-semibold uppercase tracking-wider">Afternoon</span>
+                                        </div>
+                                        <h4 class="text-lg font-bold text-slate-900 mb-1">${afternoon.title}</h4>
+                                        <p class="text-slate-500 text-sm">${afternoon.desc}</p>
+                                    </div>
+                                </div>
+
+                                <!-- Evening -->
+                                <div class="relative">
+                                    <!-- Mobile timeline dot -->
+                                    <div class="md:hidden absolute left-[5px] -ml-10 top-4 w-3 h-3 bg-brand-400 rounded-full border-2 border-white shadow"></div>
+                                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+                                        <div class="flex items-center gap-2 text-indigo-500 mb-2">
+                                            <i data-lucide="moon" class="h-4 w-4"></i>
+                                            <span class="text-sm font-semibold uppercase tracking-wider">Evening</span>
+                                        </div>
+                                        <h4 class="text-lg font-bold text-slate-900 mb-1">${evening.title}</h4>
+                                        <p class="text-slate-500 text-sm">${evening.desc}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                timelineContainer.insertAdjacentHTML('beforeend', dayHTML);
+            }
+
+            // 3. Build Food Section
+            const foodContainer = document.getElementById('foodContainer');
+            foodContainer.innerHTML = '';
+            data.food.forEach(item => {
+                foodContainer.insertAdjacentHTML('beforeend', `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start mb-2">
+                                <h4 class="text-lg font-bold text-slate-900">${item.name}</h4>
+                                <span class="text-emerald-600 font-bold bg-emerald-50 px-2 py-1 rounded text-sm">${item.price}</span>
+                            </div>
+                            <span class="inline-block px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded-md mb-3 font-medium">${item.type}</span>
+                            <p class="text-slate-500 text-sm">${item.desc}</p>
+                        </div>
+                        <button class="mt-4 text-brand-600 text-sm font-medium hover:text-brand-800 flex items-center gap-1 self-start">
+                            <i data-lucide="map-pin" class="h-4 w-4"></i> Find on map
+                        </button>
+                    </div>
+                `);
+            });
+
+            // 4. Build Budget Chart
+            renderBudgetChart(totalBudget, travelStyle);
+            
+            // Re-initialize icons for newly injected HTML
+            lucide.createIcons();
+        }
+
+        function selectActivity(activityPool, preferredStyle) {
+            // Try to find an activity matching the preferred style
+            const matched = activityPool.filter(a => a.style === preferredStyle || a.style === 'balanced');
+            if (matched.length > 0) {
+                // Return a random one from matched (adds variety if multiple exist)
+                return matched[Math.floor(Math.random() * matched.length)];
+            }
+            // Fallback to purely random from pool
+            return activityPool[Math.floor(Math.random() * activityPool.length)];
+        }
+
+        function renderBudgetChart(total, style) {
+            const ctx = document.getElementById('budgetChart').getContext('2d');
+            document.getElementById('chartTotalLabel').textContent = `$${total.toLocaleString()}`;
+            document.getElementById('budgetStyleText').textContent = style;
+
+            // Dynamic distribution based on style (mock logic)
+            let ratios = { lodging: 0.40, food: 0.30, activities: 0.20, transport: 0.10 };
+            
+            if (style === 'foodie') ratios = { lodging: 0.35, food: 0.45, activities: 0.10, transport: 0.10 };
+            if (style === 'adventure') ratios = { lodging: 0.30, food: 0.25, activities: 0.35, transport: 0.10 };
+            if (style === 'relaxation') ratios = { lodging: 0.55, food: 0.25, activities: 0.10, transport: 0.10 };
+
+            const dataValues = [
+                Math.round(total * ratios.lodging),
+                Math.round(total * ratios.food),
+                Math.round(total * ratios.activities),
+                Math.round(total * ratios.transport)
+            ];
+
+            const colors = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6'];
+            const labels = ['Lodging', 'Food & Dining', 'Activities/Tours', 'Local Transport'];
+
+            // Destroy previous instance if it exists
+            if (budgetChartInstance) {
+                budgetChartInstance.destroy();
+            }
+
+            // Create Chart
+            budgetChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: dataValues,
+                        backgroundColor: colors,
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false }, // Hide default legend
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` $${context.raw.toLocaleString()}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Build Custom Legend
+            const legendContainer = document.getElementById('budgetLegend');
+            legendContainer.innerHTML = '';
+            labels.forEach((label, index) => {
+                legendContainer.insertAdjacentHTML('beforeend', `
+                    <div class="flex items-center justify-between mb-3 last:mb-0">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full" style="background-color: ${colors[index]}"></div>
+                            <span class="text-sm font-medium text-slate-700">${label}</span>
+                        </div>
+                        <span class="text-sm font-bold text-slate-900">$${dataValues[index].toLocaleString()}</span>
+                    </div>
+                `);
+            });
+        }
+
+        // Tab Switching Logic
+        window.switchTab = function(tabId) {
+            // Update buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'border-brand-600', 'text-brand-600');
+                btn.classList.add('border-transparent', 'text-slate-500');
+            });
+            event.target.classList.remove('border-transparent', 'text-slate-500');
+            event.target.classList.add('active', 'border-brand-600', 'text-brand-600');
+
+            // Update content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+                content.classList.remove('block');
+            });
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabId}`).classList.add('block', 'fade-in');
+        };
+
+    </script>
+</body>
+</html>
